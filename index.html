@@ -95,7 +95,6 @@
       display: none; 
       animation: reveal 1s ease both;
       z-index: 1;
-      transition: opacity 1.5s ease; 
     }
     .slideshow-container.show { display: block; }
 
@@ -126,7 +125,7 @@
     }
 
     .slide-wrapper.active.final-slide .slide-main {
-      animation: finalZoom 6s ease-in-out forwards;
+      animation: finalZoom 5s ease-in-out forwards;
     }
     @keyframes finalZoom {
       from { transform: scale(1); }
@@ -156,11 +155,10 @@
       color: #fff;
       font-size: clamp(20px, 4vw, 36px);
       line-height: 1.6;
-      white-space: pre-wrap; /* Сохраняет переносы строк */
+      white-space: pre-wrap; 
       text-shadow: 0 0 10px rgba(255,255,255,0.3);
     }
 
-    /* Мигающий курсор */
     .cursor {
       display: inline-block;
       width: 3px;
@@ -226,9 +224,8 @@
     <div class="slideshow-container" id="slideshowContainer"></div>
     <h2 class="final-title" id="finalTitle" style="position: absolute; top: 20%;">Вспомним все твои достижения за все эти года</h2>
     
-    <!-- Блок для печатающегося текста -->
     <div id="typedTextContainer">
-      <div id="typedText"><span class="cursor"></span></div>
+      <div id="typedText"></div>
     </div>
   </div>
 
@@ -278,15 +275,14 @@
     const mainWrap = document.getElementById('mainWrap');
     const finalScene = document.getElementById('finalScene');
     const finalTitle = document.getElementById('finalTitle');
-    const slideshowContainer = document.getElementById('slideshowContainer');
     
-    // Элементы для печати текста
+    let slideshowContainer = document.getElementById('slideshowContainer');
+    
     const typedTextContainer = document.getElementById('typedTextContainer');
     const typedText = document.getElementById('typedText');
 
-    // ВАШ ТЕКСТ ДЛЯ ФИНАЛА. Используйте \n для переноса строки.
     const finalMessage = "Ну а если серьёзно, то с днем рождения, счастья тебе, огромного здоровья, не болеть после пьянки намечающейся, побольше денег, отличного настроения, чтобы радовать семью и поменьше в ночь выходить, а то жуть. Короче, всего наилучшего тебе и всё чего пожелаешь ты броутанчик.\nPS. Я его всё ебал этот сайт, так просто выглядит, а гемора нормально так доставил";
-
+    
     let step = 0;
     let flyInterval = null;
     let slideshowInterval = null;
@@ -345,27 +341,34 @@
       animation.onfinish = () => img.remove();
     }
 
-    // ФУНКЦИЯ ЭФФЕКТА ПЕЧАТНОЙ МАШИНКИ
-    function typeWriter(text, i = 0) {
-      if (i === 0) {
-        typedText.innerHTML = '<span class="cursor"></span>';
-      }
+    // ПЕЧАТНАЯ МАШИНКА
+    function typeWriter(text, i = 0, callback = null) {
+      if (i === 0) typedText.innerHTML = '<span class="cursor"></span>';
       
       if (i < text.length) {
-        // Если это перенос строки, вставляем <br>
         const char = text.charAt(i) === '\n' ? '<br>' : text.charAt(i);
-        
-        // Вставляем символ перед курсором
         typedText.innerHTML = text.substring(0, i).replace(/\n/g, '<br>') + char + '<span class="cursor"></span>';
-        
-        // Скорость печати: 60 мс на букву (можно изменить)
-        setTimeout(() => typeWriter(text, i + 1), 60); 
+        setTimeout(() => typeWriter(text, i + 1, callback), 60); 
+      } else {
+        if(callback) callback();
       }
     }
 
-    function startSlideshow() {
-      slideshowContainer.innerHTML = ''; 
+    // ЗАПУСК СЛАЙД-ШОУ
+    function runSlideshow(isLoop = false) {
+      const oldContainer = document.getElementById('slideshowContainer');
+      if (oldContainer) oldContainer.remove();
       
+      slideshowContainer = document.createElement('div');
+      slideshowContainer.id = 'slideshowContainer';
+      slideshowContainer.className = 'slideshow-container';
+      
+      finalScene.insertBefore(slideshowContainer, finalTitle);
+      
+      setTimeout(() => {
+        slideshowContainer.classList.add('show');
+      }, 50);
+
       slideshowImages.forEach((src, index) => {
         const wrapper = document.createElement('div');
         wrapper.className = 'slide-wrapper';
@@ -396,41 +399,64 @@
       const slides = slideshowContainer.querySelectorAll('.slide-wrapper');
 
       if (slides.length <= 1) return;
+      
+      const speed = isLoop ? 5000 : 3000;
 
       slideshowInterval = setInterval(() => {
+        // Если это последний слайд и не цикл — не трогаем его, запускаем финал
+        if (currentSlide >= slides.length - 1 && !isLoop) {
+          clearInterval(slideshowInterval);
+          const lastSlide = slides[slides.length - 1];
+          lastSlide.classList.add('active');
+          lastSlide.classList.add('final-slide');
+          lastSlide.style.position = 'relative';
+
+          setTimeout(() => {
+            slideshowContainer.style.transition = 'opacity 1.2s ease';
+            slideshowContainer.style.opacity = '0';
+
+            setTimeout(() => {
+              slideshowContainer.style.transition = 'none';
+              slideshowContainer.style.border = 'none';
+              slideshowContainer.style.boxShadow = 'none';
+              slideshowContainer.style.background = 'transparent';
+              void slideshowContainer.offsetHeight;
+              slideshowContainer.remove();
+              slideshowContainer = null;
+
+              setTimeout(() => {
+                typedTextContainer.classList.add('show');
+
+                typeWriter(finalMessage, 0, () => {
+                  setTimeout(() => {
+                    typedTextContainer.classList.remove('show');
+
+                    setTimeout(() => {
+                      typedText.innerHTML = '';
+                      runSlideshow(true);
+                    }, 1500);
+                  }, 5000);
+                });
+              }, 800);
+            }, 1300);
+          }, 7000);
+          return;
+        }
+
         slides[currentSlide].classList.remove('active');
-        slides[currentSlide].style.position = 'absolute'; 
+        slides[currentSlide].style.position = 'absolute';
         slides[currentSlide].style.top = '0';
         slides[currentSlide].style.left = '0';
 
         currentSlide++;
 
+        if (currentSlide >= slides.length) {
+          currentSlide = 0;
+        }
+
         slides[currentSlide].classList.add('active');
-        slides[currentSlide].style.position = 'relative'; 
-
-        // Если дошли до последнего (7-го) слайда
-        if (currentSlide >= slides.length - 1) {
-          slides[currentSlide].classList.add('final-slide'); 
-          clearInterval(slideshowInterval);
-
-          // Ждем 3 секунды (пока фото висит и зумится)
-          setTimeout(() => {
-            // Плавно скрываем контейнер с фотографиями
-            slideshowContainer.style.opacity = '0';
-            
-            // Через 1.5 секунды (когда фото исчезнет) показываем текст
-            setTimeout(() => {
-              slideshowContainer.style.display = 'none';
-              typedTextContainer.classList.add('show');
-              
-              // Запускаем печать текста (задержка 500мс перед началом)
-              setTimeout(() => typeWriter(finalMessage), 500);
-              
-            }, 1500);
-
-          }, 3000); 
-        } 
-      }, 3000); 
+        slides[currentSlide].style.position = 'relative';
+      }, speed);
     }
 
     photo.addEventListener('click', async () => {
@@ -489,8 +515,7 @@
             finalTitle.classList.add('hide');
             
             setTimeout(() => {
-              slideshowContainer.classList.add('show');
-              startSlideshow();
+              runSlideshow(false); 
             }, 500);
 
           }, 2500); 
