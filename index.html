@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,7 +27,7 @@
       filter: blur(1px); max-width: 35vw; max-height: 35vh;
     }
     
-    .wrap { width:min(920px,92vw); margin:auto; padding:52px 0 64px; position:relative; z-index:1; height: 100vh; overflow-y: auto; }
+    .wrap { width:min(920px,92vw); margin:auto; padding:52px 0 64px; position:relative; z-index:1; height: 100vh; overflow-y: auto; transition: opacity 0.5s ease; }
     
     header { text-align:center; margin-bottom:28px; transition: all 0.5s ease; }
     .eyebrow { color:var(--gold); letter-spacing:.22em; text-transform:uppercase; font:12px Arial,sans-serif; }
@@ -65,21 +65,54 @@
     .confetti { position:fixed; top:-20px; z-index:5; pointer-events:none; animation:fall linear forwards; }
     @keyframes fall { to{transform:translateY(110vh) rotate(720deg);opacity:0} }
 
+    /* =========================================
+       СТИЛИ ДЛЯ ФИНАЛЬНОГО СЛАЙД-ШОУ
+       ========================================= */
+    #finalScene {
+      position: fixed; inset: 0; z-index: 20; background: rgba(8,13,20, 0.95);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.8s ease;
+    }
+    #finalScene.show { opacity: 1; pointer-events: auto; }
+
+    .final-title {
+      color: var(--gold); font-size: clamp(24px, 5vw, 42px);
+      text-align: center; margin-bottom: 30px; font-weight: normal;
+      opacity: 1; transition: opacity 1s ease; padding: 0 20px;
+    }
+    .final-title.hide { opacity: 0; display: none; }
+
+    .slideshow-container {
+      /* Делаем контейнер адаптивным под экран */
+      width: 90vw; 
+      max-width: 800px; 
+      height: 75vh; /* Занимает 75% высоты экрана */
+      max-height: 800px;
+      
+      border-radius: 16px; overflow: hidden;
+      border: 3px solid var(--steel);
+      box-shadow: 0 0 30px rgba(110,180,230,.4);
+      position: relative; background: #000;
+      
+      display: none; /* Изначально скрыто */
+      animation: reveal 1s ease both;
+    }
+    .slideshow-container.show { display: block; }
+    
+    .slide {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      /* COVER заполняет весь блок без черных краев (немного обрезая фото) */
+      object-fit: cover; 
+      opacity: 0; transition: opacity 1s ease-in-out;
+    }
+    .slide.active { opacity: 1; }
+
     .volume-mixer {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 10;
-      background: rgba(18, 13, 43, 0.7);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(159,197,226,0.3);
-      padding: 15px 20px;
-      border-radius: 20px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      transition: opacity 0.3s ease;
+      position: fixed; bottom: 20px; right: 20px; z-index: 30;
+      background: rgba(18, 13, 43, 0.7); backdrop-filter: blur(10px);
+      border: 1px solid rgba(159,197,226,0.3); padding: 15px 20px;
+      border-radius: 20px; display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5); transition: opacity 0.3s ease;
     }
 
     .volume-icon { font-size: 20px; color: var(--steel); }
@@ -98,13 +131,11 @@
       border: 2px solid var(--gold); cursor: pointer; -webkit-appearance: none;
       margin-top: -11px; box-shadow: 0 0 10px rgba(242, 198, 109, 0.8); transition: transform 0.1s;
     }
-
     input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
 
     input[type=range]::-moz-range-track {
       width: 100%; height: 6px; cursor: pointer; background: rgba(255, 255, 255, 0.2); border-radius: 3px;
     }
-
     input[type=range]::-moz-range-thumb {
       height: 28px; width: 28px; border-radius: 50%;
       background-color: transparent; background-image: url('image/slide.png');
@@ -117,6 +148,7 @@
       .panel{border-radius:22px}
       .volume-mixer { padding: 10px 15px; bottom: 10px; right: 10px; }
       input[type=range] { width: 70px; }
+      .slideshow-container { height: 60vh; } /* На телефонах чуть меньше */
     }
   </style>
 </head>
@@ -124,7 +156,13 @@
   <div class="stars"></div>
   <div id="flyLayer"></div>
 
-  <main class="wrap">
+  <!-- Финальная сцена -->
+  <div id="finalScene">
+    <h2 class="final-title" id="finalTitle">Вспомним все твои достижения за все эти года</h2>
+    <div class="slideshow-container" id="slideshowContainer"></div>
+  </div>
+
+  <main class="wrap" id="mainWrap">
     <header>
       <div class="eyebrow"></div>
       <h1 id="mainTitle">Для оболдуя старого</h1>
@@ -139,18 +177,9 @@
       
       <p class="hint" id="hintText">Нажми на лялю и перейдешь на следующую страницу</p>
       
-      <!-- Первый шаг -->
-      <div id="step1" class="message">
-        <p>Короче чёрт с днюхой тебя, сегодня твой день  забей на всё пусть всё идёт ровно без тупняков и без лишнего гемора, пусть люди вокруг будут нормальные, дела двигаются, а ты сам кайфуешь</p>
-      </div>
-
-      <div id="step2" class="message">
-        <p>Ещё пусть время будет на то что в кайф, пусть бабки водятся, дома спокойно, а мудаки обходят стороной</p>
-      </div>
-
-      <div id="step3" class="message">
-        <p>иди нахуй, я не придумал, жми дальше на лялю</p>
-      </div>
+      <div id="step1" class="message"><p>Короче чёрт с днюхой тебя, сегодня твой день  забей на всё пусть всё идёт ровно без тупняков и без лишнего гемора, пусть люди вокруг будут нормальные, дела двигаются, а ты сам кайфуешь</p></div>
+      <div id="step2" class="message"><p>Ещё пусть время будет на то что в кайф, пусть бабки водятся, дома спокойно, а мудаки обходят стороной</p></div>
+      <div id="step3" class="message"><p>иди нахуй, я не придумал, жми дальше на лялю</p></div>
     </section>
   </main>
 
@@ -175,14 +204,28 @@
     
     const block1 = document.getElementById('step1');
     const block2 = document.getElementById('step2');
-    const block3 = document.getElementById('step3'); // Новый блок
+    const block3 = document.getElementById('step3');
+
+    const mainWrap = document.getElementById('mainWrap');
+    const finalScene = document.getElementById('finalScene');
+    const finalTitle = document.getElementById('finalTitle');
+    const slideshowContainer = document.getElementById('slideshowContainer');
 
     let step = 0;
     let flyInterval = null;
+    let slideshowInterval = null;
 
     const bgImages = [
       'image/fly1.jpg', 'image/fly2.jpg', 'image/fly3.jpg', 'image/fly4.jpg', 'image/fly5.jpg', 
       'image/fly6.jpg', 'image/fly7.jpg', 'image/fly8.jpg', 'image/fly9.jpg', 'image/fly10.jpg'
+    ];
+
+    const slideshowImages = [
+      'image/slide1.png',
+      'image/slide2.png',
+      'image/slide3.png',
+      'image/slide4.jpg',
+      'image/slide5.jpg'
     ];
 
     player.volume = 1;
@@ -197,14 +240,11 @@
 
     function spawnFlyingPhoto() {
       if (bgImages.length === 0) return;
-
       const img = document.createElement('img');
       img.src = bgImages[Math.floor(Math.random() * bgImages.length)];
       img.className = 'flying-photo';
-      
       const width = Math.floor(Math.random() * 150) + 100;
       img.style.width = width + 'px';
-
       const path = Math.floor(Math.random() * 4);
       let startX, startY, endX, endY;
       const duration = 12 + Math.random() * 8; 
@@ -218,22 +258,40 @@
       img.style.top = startY + 'vh';
 
       flyLayer.appendChild(img);
-
       const animation = img.animate([
         { transform: `translate(0, 0) rotate(0deg)`, opacity: 0 },
         { opacity: 0.35, offset: 0.2 },
         { opacity: 0.35, offset: 0.8 },
         { transform: `translate(${endX - startX}vw, ${endY - startY}vh) rotate(${Math.random() > 0.5 ? 360 : -360}deg)`, opacity: 0 }
       ], { duration: duration * 1000, easing: 'linear', fill: 'forwards' });
-
       animation.onfinish = () => img.remove();
     }
 
-    photo.addEventListener('click', async () => {      // 1-й клик
+    function startSlideshow() {
+      slideshowContainer.innerHTML = ''; 
+      
+      slideshowImages.forEach((src, index) => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.className = 'slide';
+        if (index === 0) img.classList.add('active');
+        slideshowContainer.appendChild(img);
+      });
+
+      let currentSlide = 0;
+      const slides = slideshowContainer.querySelectorAll('.slide');
+
+      slideshowInterval = setInterval(() => {
+        slides[currentSlide].classList.remove('active');
+        currentSlide = (currentSlide + 1) % slides.length;
+        slides[currentSlide].classList.add('active');
+      }, 3000); 
+    }
+
+    photo.addEventListener('click', async () => {
       if (step === 0) {
         bdayText.style.opacity = '0';
         hintText.style.opacity = '0';
-        
         setTimeout(() => {
           bdayText.style.display = 'none';
           hintText.style.display = 'none';
@@ -252,7 +310,6 @@
         
         spawnFlyingPhoto(); 
         flyInterval = setInterval(spawnFlyingPhoto, 3500);
-
         step = 1;
       } 
       else if (step === 1) {
@@ -270,6 +327,32 @@
           celebrate(); 
         }, 300); 
         step = 3; 
+      }
+      else if (step === 3) {
+        block3.classList.remove('show');
+        celebrate(); 
+        
+        mainWrap.style.opacity = '0';
+        
+        setTimeout(() => {
+          mainWrap.style.display = 'none';
+          
+          finalScene.classList.add('show');
+          finalTitle.classList.remove('hide');
+
+          setTimeout(() => {
+            finalTitle.classList.add('hide');
+            
+            setTimeout(() => {
+              slideshowContainer.classList.add('show');
+              startSlideshow();
+            }, 500);
+
+          }, 2500); 
+
+        }, 500);
+
+        step = 4; 
       }
     });
 
