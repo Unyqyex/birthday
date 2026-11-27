@@ -71,7 +71,7 @@
     #finalScene {
       position: fixed; inset: 0; z-index: 20; background: rgba(8,13,20, 0.95);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      opacity: 0; pointer-events: none; transition: opacity 2s ease; /* Плавное появление и исчезновение сцены */
+      opacity: 0; pointer-events: none; transition: opacity 2s ease;
       padding: 20px; 
     }
     #finalScene.show { opacity: 1; pointer-events: auto; }
@@ -86,18 +86,16 @@
     .slideshow-container {
       width: 90vw; 
       max-width: 800px; 
-      max-height: 70vh; /* Чуть увеличили высоту, так как нет надписи */
-      
+      max-height: 70vh; 
       border-radius: 16px; overflow: hidden;
       border: 3px solid var(--steel);
       box-shadow: 0 0 30px rgba(110,180,230,.4);
       position: relative; 
       background: #000;
-      
       display: none; 
       animation: reveal 1s ease both;
       z-index: 1;
-      transition: opacity 1.5s ease; /* Для плавного исчезновения */
+      transition: opacity 1.5s ease; 
     }
     .slideshow-container.show { display: block; }
 
@@ -108,7 +106,6 @@
       display: flex; align-items: center; justify-content: center;
       overflow: hidden;
     }
-    
     .slide-wrapper.active { opacity: 1; z-index: 2; }
 
     .slide-bg {
@@ -128,13 +125,53 @@
       display: block; 
     }
 
-    /* Эффект зума для последнего слайда */
     .slide-wrapper.active.final-slide .slide-main {
       animation: finalZoom 6s ease-in-out forwards;
     }
     @keyframes finalZoom {
       from { transform: scale(1); }
       to { transform: scale(1.1); }
+    }
+
+    /* =========================================
+       СТИЛИ ДЛЯ ТЕКСТА С ЭФФЕКТОМ ПЕЧАТНОЙ МАШИНКИ
+       ========================================= */
+    #typedTextContainer {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 800px;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 1s ease;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #typedTextContainer.show {
+      opacity: 1;
+    }
+
+    #typedText {
+      color: #fff;
+      font-size: clamp(20px, 4vw, 36px);
+      line-height: 1.6;
+      white-space: pre-wrap; /* Сохраняет переносы строк */
+      text-shadow: 0 0 10px rgba(255,255,255,0.3);
+    }
+
+    /* Мигающий курсор */
+    .cursor {
+      display: inline-block;
+      width: 3px;
+      height: 1.2em;
+      background-color: var(--gold);
+      vertical-align: bottom;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
     }
 
     .volume-mixer {
@@ -188,6 +225,11 @@
   <div id="finalScene">
     <div class="slideshow-container" id="slideshowContainer"></div>
     <h2 class="final-title" id="finalTitle" style="position: absolute; top: 20%;">Вспомним все твои достижения за все эти года</h2>
+    
+    <!-- Блок для печатающегося текста -->
+    <div id="typedTextContainer">
+      <div id="typedText"><span class="cursor"></span></div>
+    </div>
   </div>
 
   <main class="wrap" id="mainWrap">
@@ -237,6 +279,13 @@
     const finalScene = document.getElementById('finalScene');
     const finalTitle = document.getElementById('finalTitle');
     const slideshowContainer = document.getElementById('slideshowContainer');
+    
+    // Элементы для печати текста
+    const typedTextContainer = document.getElementById('typedTextContainer');
+    const typedText = document.getElementById('typedText');
+
+    // ВАШ ТЕКСТ ДЛЯ ФИНАЛА. Используйте \n для переноса строки.
+    const finalMessage = "Ну а если серьёзно, то с днем рождения, счастья тебе, огромного здоровья, не болеть после пьянки намечающейся, побольше денег, отличного настроения, чтобы радовать семью и поменьше в ночь выходить, а то жуть. Короче, всего наилучшего тебе и всё чего пожелаешь ты броутанчик.\nPS. Я его всё ебал этот сайт, так просто выглядит, а гемора нормально так доставил";
 
     let step = 0;
     let flyInterval = null;
@@ -296,6 +345,24 @@
       animation.onfinish = () => img.remove();
     }
 
+    // ФУНКЦИЯ ЭФФЕКТА ПЕЧАТНОЙ МАШИНКИ
+    function typeWriter(text, i = 0) {
+      if (i === 0) {
+        typedText.innerHTML = '<span class="cursor"></span>';
+      }
+      
+      if (i < text.length) {
+        // Если это перенос строки, вставляем <br>
+        const char = text.charAt(i) === '\n' ? '<br>' : text.charAt(i);
+        
+        // Вставляем символ перед курсором
+        typedText.innerHTML = text.substring(0, i).replace(/\n/g, '<br>') + char + '<span class="cursor"></span>';
+        
+        // Скорость печати: 60 мс на букву (можно изменить)
+        setTimeout(() => typeWriter(text, i + 1), 60); 
+      }
+    }
+
     function startSlideshow() {
       slideshowContainer.innerHTML = ''; 
       
@@ -344,20 +411,22 @@
         // Если дошли до последнего (7-го) слайда
         if (currentSlide >= slides.length - 1) {
           slides[currentSlide].classList.add('final-slide'); 
-          
-          // Останавливаем смену слайдов
           clearInterval(slideshowInterval);
 
-          // Запускаем финальное затухание через 4 секунды
-          // (3 секунды фото висит + 1 секунда на эффект зума)
+          // Ждем 3 секунды (пока фото висит и зумится)
           setTimeout(() => {
-            slideshowContainer.style.opacity = '0'; // Плавно скрываем контейнер с фото
+            // Плавно скрываем контейнер с фотографиями
+            slideshowContainer.style.opacity = '0';
             
-            // Ждем, пока фото исчезнет, и скрываем всю сцену
+            // Через 1.5 секунды (когда фото исчезнет) показываем текст
             setTimeout(() => {
-              finalScene.style.opacity = '0';
-              finalScene.style.pointerEvents = 'none';
-            }, 1500); // Ждем 1.5 секунды (время CSS перехода прозрачности)
+              slideshowContainer.style.display = 'none';
+              typedTextContainer.classList.add('show');
+              
+              // Запускаем печать текста (задержка 500мс перед началом)
+              setTimeout(() => typeWriter(finalMessage), 500);
+              
+            }, 1500);
 
           }, 3000); 
         } 
