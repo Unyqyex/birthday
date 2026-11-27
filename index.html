@@ -71,41 +71,71 @@
     #finalScene {
       position: fixed; inset: 0; z-index: 20; background: rgba(8,13,20, 0.95);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      opacity: 0; pointer-events: none; transition: opacity 0.8s ease;
+      opacity: 0; pointer-events: none; transition: opacity 2s ease; /* Плавное появление и исчезновение сцены */
+      padding: 20px; 
     }
     #finalScene.show { opacity: 1; pointer-events: auto; }
 
     .final-title {
       color: var(--gold); font-size: clamp(24px, 5vw, 42px);
       text-align: center; margin-bottom: 30px; font-weight: normal;
-      opacity: 1; transition: opacity 1s ease; padding: 0 20px;
+      opacity: 1; transition: opacity 1s ease; padding: 0 20px; z-index: 2;
     }
     .final-title.hide { opacity: 0; display: none; }
 
     .slideshow-container {
-      /* Делаем контейнер адаптивным под экран */
       width: 90vw; 
       max-width: 800px; 
-      height: 75vh; /* Занимает 75% высоты экрана */
-      max-height: 800px;
+      max-height: 70vh; /* Чуть увеличили высоту, так как нет надписи */
       
       border-radius: 16px; overflow: hidden;
       border: 3px solid var(--steel);
       box-shadow: 0 0 30px rgba(110,180,230,.4);
-      position: relative; background: #000;
+      position: relative; 
+      background: #000;
       
-      display: none; /* Изначально скрыто */
+      display: none; 
       animation: reveal 1s ease both;
+      z-index: 1;
+      transition: opacity 1.5s ease; /* Для плавного исчезновения */
     }
     .slideshow-container.show { display: block; }
-    
-    .slide {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      /* COVER заполняет весь блок без черных краев (немного обрезая фото) */
-      object-fit: cover; 
-      opacity: 0; transition: opacity 1s ease-in-out;
+
+    .slide-wrapper {
+      position: relative; 
+      width: 100%; height: 100%;
+      opacity: 0; transition: opacity 1.5s ease-in-out;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
     }
-    .slide.active { opacity: 1; }
+    
+    .slide-wrapper.active { opacity: 1; z-index: 2; }
+
+    .slide-bg {
+      position: absolute; top: -20px; left: -20px; width: calc(100% + 40px); height: calc(100% + 40px);
+      object-fit: cover;
+      filter: blur(20px) brightness(0.6);
+      z-index: 1;
+    }
+
+    .slide-main {
+      position: relative; 
+      max-width: 100%; 
+      max-height: 70vh; 
+      object-fit: contain;
+      z-index: 2;
+      box-shadow: 0 0 20px rgba(0,0,0,0.8);
+      display: block; 
+    }
+
+    /* Эффект зума для последнего слайда */
+    .slide-wrapper.active.final-slide .slide-main {
+      animation: finalZoom 6s ease-in-out forwards;
+    }
+    @keyframes finalZoom {
+      from { transform: scale(1); }
+      to { transform: scale(1.1); }
+    }
 
     .volume-mixer {
       position: fixed; bottom: 20px; right: 20px; z-index: 30;
@@ -148,7 +178,6 @@
       .panel{border-radius:22px}
       .volume-mixer { padding: 10px 15px; bottom: 10px; right: 10px; }
       input[type=range] { width: 70px; }
-      .slideshow-container { height: 60vh; } /* На телефонах чуть меньше */
     }
   </style>
 </head>
@@ -156,10 +185,9 @@
   <div class="stars"></div>
   <div id="flyLayer"></div>
 
-  <!-- Финальная сцена -->
   <div id="finalScene">
-    <h2 class="final-title" id="finalTitle">Вспомним все твои достижения за все эти года</h2>
     <div class="slideshow-container" id="slideshowContainer"></div>
+    <h2 class="final-title" id="finalTitle" style="position: absolute; top: 20%;">Вспомним все твои достижения за все эти года</h2>
   </div>
 
   <main class="wrap" id="mainWrap">
@@ -183,7 +211,6 @@
     </section>
   </main>
 
-  <!-- Микшер громкости -->
   <div class="volume-mixer" id="volumeMixer" style="display: none;">
     <span class="volume-icon">🔊</span>
     <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="1">
@@ -224,8 +251,10 @@
       'image/slide1.png',
       'image/slide2.png',
       'image/slide3.png',
-      'image/slide4.jpg',
-      'image/slide5.jpg'
+      'image/slide4.png',
+      'image/slide5.png',
+      'image/slide6.png',
+      'image/slide7.png'
     ];
 
     player.volume = 1;
@@ -271,20 +300,67 @@
       slideshowContainer.innerHTML = ''; 
       
       slideshowImages.forEach((src, index) => {
-        const img = document.createElement('img');
-        img.src = src;
-        img.className = 'slide';
-        if (index === 0) img.classList.add('active');
-        slideshowContainer.appendChild(img);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'slide-wrapper';
+        
+        if (index === 0) {
+            wrapper.classList.add('active'); 
+            wrapper.style.position = 'relative'; 
+        } else {
+            wrapper.style.position = 'absolute';
+            wrapper.style.top = '0';
+            wrapper.style.left = '0';
+        }
+
+        const bg = document.createElement('img');
+        bg.src = src;
+        bg.className = 'slide-bg';
+
+        const mainImg = document.createElement('img');
+        mainImg.src = src;
+        mainImg.className = 'slide-main';
+
+        wrapper.appendChild(bg);
+        wrapper.appendChild(mainImg);
+        slideshowContainer.appendChild(wrapper);
       });
 
       let currentSlide = 0;
-      const slides = slideshowContainer.querySelectorAll('.slide');
+      const slides = slideshowContainer.querySelectorAll('.slide-wrapper');
+
+      if (slides.length <= 1) return;
 
       slideshowInterval = setInterval(() => {
         slides[currentSlide].classList.remove('active');
-        currentSlide = (currentSlide + 1) % slides.length;
+        slides[currentSlide].style.position = 'absolute'; 
+        slides[currentSlide].style.top = '0';
+        slides[currentSlide].style.left = '0';
+
+        currentSlide++;
+
         slides[currentSlide].classList.add('active');
+        slides[currentSlide].style.position = 'relative'; 
+
+        // Если дошли до последнего (7-го) слайда
+        if (currentSlide >= slides.length - 1) {
+          slides[currentSlide].classList.add('final-slide'); 
+          
+          // Останавливаем смену слайдов
+          clearInterval(slideshowInterval);
+
+          // Запускаем финальное затухание через 4 секунды
+          // (3 секунды фото висит + 1 секунда на эффект зума)
+          setTimeout(() => {
+            slideshowContainer.style.opacity = '0'; // Плавно скрываем контейнер с фото
+            
+            // Ждем, пока фото исчезнет, и скрываем всю сцену
+            setTimeout(() => {
+              finalScene.style.opacity = '0';
+              finalScene.style.pointerEvents = 'none';
+            }, 1500); // Ждем 1.5 секунды (время CSS перехода прозрачности)
+
+          }, 3000); 
+        } 
       }, 3000); 
     }
 
